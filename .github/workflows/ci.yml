@@ -1,0 +1,30 @@
+name: Validate product
+on: [push, pull_request]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm test
+      - run: node --check docs/app.mjs
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: End-to-end, network isolation and PNG
+        run: |
+          python3 -m http.server 8080 -d docs &
+          for i in {1..15}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          ENGINE=${{ matrix.engine }} npm run test:browser
