@@ -1,7 +1,7 @@
 import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';import fs from 'node:fs/promises';
 import {EVENTS,ERAS,CATEGORIES} from '../docs/data.mjs';import {classify} from '../docs/core.mjs';
-const base=process.env.TEST_URL||'http://127.0.0.1:8080',origin=new URL(base).origin;
+const root=process.env.TEST_URL||'http://127.0.0.1:8080/',base=new URL('passport.html',root.endsWith('/')?root:root+'/').href,origin=new URL(base).origin;
 const engines=process.env.ENGINE?[process.env.ENGINE]:['chromium','webkit'];
 const types={chromium,webkit};
 const viewports=[{width:1440,height:1000},{width:390,height:844},{width:320,height:740}];
@@ -9,7 +9,7 @@ async function guard(page){const failures=[],external=[];page.on('pageerror',e=>
 async function overflow(page,tag){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),tag+' has horizontal overflow');}
 async function png(page,expected){const dl=page.waitForEvent('download',{timeout:15000});await page.locator('#download').click();const download=await dl;assert.equal(download.suggestedFilename(),expected);const b=await fs.readFile(await download.path());assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),1200);assert.equal(b.readUInt32BE(20),900);assert.ok(b.length>10000);}
 for(const name of engines){
- const browser=await types[name].launch({headless:true});try{
+ const browser=await types[name].launch({headless:true,...(name==="chromium"&&process.env.SYSTEM_CHROMIUM?{executablePath:process.env.SYSTEM_CHROMIUM}:{})});try{
   for(const viewport of viewports){
    const page=await browser.newPage({viewport,acceptDownloads:true});const g=await guard(page);
    await page.goto(base);await page.locator('.hero-stamp').last().waitFor();await overflow(page,name+' home');
