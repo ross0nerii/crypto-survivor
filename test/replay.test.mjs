@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {parseSeries} from '../docs/research-core.mjs';
 import {ARCHIVE} from '../docs/archive-data.mjs';
+import {REPLAY_EVENTS,REPLAY_NOTES} from '../docs/replay-events.mjs';
 import {SCENARIOS,pickDaily,randomWindow,makeWindow,initialState,trade,advance,restore,value,benchmark,stats,visiblePrices,visibleEvents,journalCSV,drawdown,sharedChallenge,shareQuery} from '../docs/replay-core.mjs';
 const all=Object.fromEntries(['btc','eth'].map(k=>[k,parseSeries(fs.readFileSync(new URL('../docs/market/'+k+'.csv',import.meta.url),'utf8'))]));
 const approx=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
@@ -20,3 +21,5 @@ test('events never leaked in blind mode; approximate periods released at their e
 test('many simulated runs preserve cash and unit invariants; hold exactly tracks benchmark',()=>{for(const scenario of SCENARIOS){const w=makeWindow(all,scenario);let s=trade(initialState(w),w,'buy',100);for(let i=0;i<8&&!s.done;i++){s=advance(s,w,7);approx(value(s,w),benchmark(s,w));}s=initialState(w);for(let i=0;!s.done;i++){const kind=i%2?'sell':'buy';if(kind==='buy'?s.cash>=.04:s.units*w.rows[s.index].value>=.04)s=trade(s,w,kind,[25,50,100][i%3]);assert.ok(s.cash>=0&&s.units>=0&&Number.isFinite(value(s,w)));s=advance(s,w,7);}assert.deepEqual(restore(w,{},s.actions),s);}});
 
 test('shared challenge routes reproduce settings and reject invalid or future dates',()=>{const r={mode:'daily',day:'2026-12-29'};assert.deepEqual(sharedChallenge(shareQuery(r),'2026-12-30'),r);assert.equal(sharedChallenge('?mode=daily&day=2026-12-31','2026-12-30'),null);const random={mode:'random',seed:'abc-123',settings:{budget:50000,fee:.0025}};assert.deepEqual(sharedChallenge(shareQuery(random)),random);const named={mode:'story',scenarioId:'ftx',settings:{budget:1000,fee:.001},blind:false};assert.deepEqual(sharedChallenge(shareQuery(named)),named);assert.equal(sharedChallenge('?mode=random&seed=abc&budget=Infinity&fee=0.1'),null);});
+
+test('all curated replay windows contain dated historical context; exact-date notes have sources',()=>{assert.equal(REPLAY_NOTES.length,8);for(const q of SCENARIOS){const w=makeWindow(all,q),s=advance(initialState(w),w,200);assert.ok(visibleEvents(REPLAY_EVENTS,w,s,true).length>0,q.id);}for(const n of REPLAY_NOTES)assert.match(n.source,/^https:\/\//);const w=makeWindow(all,SCENARIOS[0]);let s=advance(initialState(w),w,30);assert.ok(!visibleEvents(REPLAY_EVENTS,w,s,false).some(x=>x.id==='gox-filing'));s=advance(s,w,20);assert.ok(visibleEvents(REPLAY_EVENTS,w,s,false).some(x=>x.id==='gox-filing'));assert.deepEqual(visibleEvents(REPLAY_EVENTS,w,s,true),[]);});

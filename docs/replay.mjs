@@ -1,5 +1,6 @@
 import {ASSETS,parseSeries,days} from './research-core.mjs';
 import {ARCHIVE} from './archive-data.mjs';
+import {REPLAY_EVENTS} from './replay-events.mjs';
 import {SCENARIOS,VERSION,INITIAL,DEFAULT_FEE,utcDay,pickDaily,randomWindow,makeWindow,initialState,restore,trade,advance,stats,visiblePrices,visibleEvents,journal,journalCSV,sharedChallenge,shareQuery} from './replay-core.mjs';
 
 const $=id=>document.getElementById(id);
@@ -62,8 +63,8 @@ function render(){
  $('autoPlay').textContent=timer?'Ⅱ Pause':'▶ Play';
  renderOrder();
  renderChart();
- const news=visibleEvents(ARCHIVE,w,s,run.blind);
- $('eventFeed').innerHTML=hidden?'<p class="small">Event feed locked. The historical context will appear at the end so you cannot identify the dates from headlines.</p>':news.length?news.slice().reverse().map(e=>'<div class="event-entry"><div class="date">'+safe(e.date)+(e.date.length<10?' · approximate':'')+'</div><strong>'+safe(e.title)+'</strong>'+(s.done?'<p>'+safe(e.desc)+'</p><a href="index.html#archive?event='+encodeURIComponent(e.id)+'">Explore original sources ↗</a>':'')+'</div>').join(''):'<p class="small">No curated event has been released in this window yet. Market observations still advance.</p>';
+ const news=visibleEvents(REPLAY_EVENTS,w,s,run.blind);
+ $('eventFeed').innerHTML=hidden?'<p class="small">Event feed locked. The historical context will appear at the end so you cannot identify the dates from headlines.</p>':news.length?news.slice().reverse().map(e=>'<div class="event-entry"><div class="date">'+safe(e.date)+(e.date.length<10?' · approximate':'')+'</div><strong>'+safe(e.title)+'</strong>'+(s.done?'<p>'+safe(e.desc)+'</p>'+(e.replayNote?'<a target="_blank" rel="noopener" href="'+safe(e.source)+'">Original source ↗</a>':'<a href="index.html#archive?event='+encodeURIComponent(e.id)+'">Explore original sources ↗</a>'):'')+'</div>').join(''):'<p class="small">No dated event in the revealed part of this archive window. Market data still advances.</p>';
  $('journal').innerHTML=journal(s,w,run.blind).slice().reverse().map(t=>'<tr><td>'+t[0]+(t[1]?' · '+safe(t[1]):'')+'</td><td class="'+(t[2]==='buy'?'positive':'negative')+'">'+t[2].toUpperCase()+' '+t[3]+'%</td><td>'+usd(Number(t[5]))+'</td><td>'+usd(Number(t[6]))+'</td><td>'+usd(Number(t[8]))+'</td></tr>').join('');
  $('journalEmpty').hidden=s.trades.length>0;$('export').disabled=!s.trades.length;
  $('result').hidden=!s.done;if(s.done){recordResult();renderResult(st);}
