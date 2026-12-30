@@ -1,10 +1,11 @@
-# Crypto Survivor — History Atlas
+# Crypto Survivor — Survival Simulator & History Atlas
 
-**[Open the real app →](https://ross0nerii.github.io/crypto-survivor/)** · [Original passport](https://ross0nerii.github.io/crypto-survivor/passport.html)
+**[Play the Survival Simulator →](https://ross0nerii.github.io/crypto-survivor/replay.html)** · [History Atlas](https://ross0nerii.github.io/crypto-survivor/) · [Original passport](https://ross0nerii.github.io/crypto-survivor/passport.html)
 
 Independent crypto history research application by Tenitoka Labs. Not a live chain scanner, wallet connection tool, fictional profit generator, or commercial customer deployment. This is a fixed historical edition through December 2026 built as a personal portfolio project with AI-assisted development.
 
 ## Product
+- **Survival Simulator:** replay thirteen real historical BTC/ETH market windows (2014–2026), a fixed daily UTC challenge, or a deterministic random window. Start with virtual cash; reveal recorded prices one, seven or thirty observations at a time; buy or sell fractions of the available position. Blind mode hides date, asset, absolute price and event feed until completion. Story mode releases sourced archive headlines after their documented dates (approximate month/year events at period end). Compare equity, return, fees and observed max drawdown with an equally funded buy-and-hold benchmark. Inspect price/equity charts, export every simulated trade as CSV, download a shareable PNG, save a run and local history. No registration, wallet, live order, leverage, global leaderboard or verified score. Daily challenges are repeatable and offline, with a consistent $10,000 and 0.1% simulated fee, but no server-side anti-cheat. The data is not live, and a single replay is not evidence of profitable trading skill.
 - **Archive:** 65 editorial milestones from 2009–2026 across six chapters, with original-source links, research context, search, topic/era/subject filters, locally saved reading list, shareable event URLs and CSV export.
 - **Market observatory:** 5,110 archived BTC daily closes (2013–2026) and 2,457 ETH Chainlink daily last-valid oracle observations (2020–2026); interactive linear/log charts, exact-date inspection, observed return, high/low, max drawdown, annualized return where applicable, associated milestones and CSV export. Missing days are not filled; chart paths break across absent dates.
 - **Compare eras:** six original editorial chapters comparing technological changes and lessons. Per-asset calculated historical returns, drawdown and coverage for each era; incomplete coverage is labeled.
@@ -19,6 +20,8 @@ Market return = closing/last observed price divided by first observed price minu
 
 Simulation uses equal total starting capital. Monthly budget splits evenly between the start date and first of all subsequent included months. Each slice uses next data point within seven days; otherwise remains as cash. Lump sum uses the first coverage point, ending value uses the last (within seven days of endpoints). Buy fees apply to each purchase. Selling fees, tax, slippage, staking, interest and execution guarantees are excluded. Results are not forecasts.
 
+Replay methodology: one simulated market trade per observed reference price, including a configurable fee. Buys spend a fraction of available cash, sells dispose of a fraction of held units. Buy-and-hold buys once at the first observation with the same fee. Equity is marked at revealed prices, no forced exit/sell fee, no taxes, order-book execution, slippage, liquidation, borrowing or cash interest. Missing observations are never invented, and historical event links are descriptive, not causal. Named windows overlap intentionally; randomly sampled windows are not a statistical out-of-sample test. Results are educational.
+
 ## Architecture / run locally
 
 Static HTML, CSS, ES modules, SVG charts, localStorage and CSV; no backend, account, wallet, analytics, third-party runtime dependency, or API credential. Site hosting itself is GitHub Pages. Historical datasets are bundled. External source links and share composer are opened only by an explicit action.
@@ -31,6 +34,7 @@ npx playwright install --with-deps chromium webkit
 npm run test:browser            # in another terminal, with npm start running
 ```
 
+- `docs/replay.html`, `replay.css`, `replay.mjs`, `replay-core.mjs`: simulation UI and deterministic engine
 - `docs/index.html`, `atlas.mjs`, `atlas.css`: researcher UI
 - `docs/archive-data.mjs` / `data.mjs`: 65-event archival edition and original 30-event passport
 - `docs/research-core.mjs`: pure date, market, archive and simulation calculations
