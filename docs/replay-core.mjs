@@ -21,6 +21,25 @@ export const SCENARIOS=[
 export function seedHash(str){let n=2166136261;for(const c of String(str)){n^=c.charCodeAt(0);n=Math.imul(n,16777619);}return n>>>0;}
 export function utcDay(now=new Date()){return now.toISOString().slice(0,10);}
 export function pickDaily(day){if(!isDate(day))throw Error('Invalid challenge date');const n=seedHash('survivor-v1:'+day);return SCENARIOS[n%SCENARIOS.length];}
+
+export function sharedChallenge(search,today=utcDay()){
+ const p=new URLSearchParams(search),mode=p.get('mode');
+ if(mode==='daily'){const day=p.get('day');return isDate(day)&&day<=today&&day>='2026-01-01'?{mode,day}:null;}
+ const budget=Number(p.get('budget')),fee=Number(p.get('fee'));
+ if(![1000,10000,50000].includes(budget)||![0,.001,.0025,.005].includes(fee))return null;
+ const settings={budget,fee};
+ if(mode==='random'){const seed=p.get('seed');return seed&&/^[a-zA-Z0-9-]{1,80}$/.test(seed)?{mode,seed,settings}:null;}
+ if(mode==='story'){const scenarioId=p.get('scenario');return SCENARIOS.some(q=>q.id===scenarioId)?{mode,scenarioId,settings,blind:p.get('blind')==='1'}:null;}
+ return null;
+}
+export function shareQuery(run){
+ if(run.mode==='daily')return new URLSearchParams({mode:'daily',day:run.day}).toString();
+ const p=new URLSearchParams({mode:run.mode,budget:String(run.settings.budget),fee:String(run.settings.fee)});
+ if(run.mode==='random')p.set('seed',run.seed);
+ else{p.set('scenario',run.scenarioId);p.set('blind',run.blind?'1':'0');}
+ return p.toString();
+}
+
 export function randomWindow(all,seed){
  const n=seedHash(seed),assets=['btc','eth'],asset=assets[n%2],rows=all[asset];
  if(!rows||rows.length<150)throw Error('Not enough observations for a random window.');

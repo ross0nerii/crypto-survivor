@@ -1,11 +1,12 @@
 import {ASSETS,parseSeries,days} from './research-core.mjs';
 import {ARCHIVE} from './archive-data.mjs';
-import {SCENARIOS,VERSION,INITIAL,DEFAULT_FEE,utcDay,pickDaily,randomWindow,makeWindow,initialState,restore,trade,advance,stats,visiblePrices,visibleEvents,journal,journalCSV} from './replay-core.mjs';
+import {SCENARIOS,VERSION,INITIAL,DEFAULT_FEE,utcDay,pickDaily,randomWindow,makeWindow,initialState,restore,trade,advance,stats,visiblePrices,visibleEvents,journal,journalCSV,sharedChallenge,shareQuery} from './replay-core.mjs';
 
 const $=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
 const usd=n=>fmt.format(n),pct=n=>(n>0?'+':'')+(n*100).toFixed(2)+'%',sign=n=>n>=0?'positive':'negative',num=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const KEY='crypto-survivor-replay-v1',HISTORY='crypto-survivor-reports-v1';
+const shared=sharedChallenge(location.search);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}};
 let all=null,run=null,w=null,s=null,side='buy',size=50,chartMode='price',timer=null,storageOK=true;
@@ -16,14 +17,14 @@ function stop(){if(timer){clearInterval(timer);timer=null;}$('autoPlay').textCon
 function config(){return {budget:Number($('capital').value),fee:Number($('fee').value)};}
 function makeId(){return globalThis.crypto?.randomUUID?.()??Date.now()+'-'+Math.random().toString(36).slice(2);}
 function getScenario(r){if(r.mode==='daily')return pickDaily(r.day);if(r.mode==='random')return randomWindow(all,r.seed);return SCENARIOS.find(x=>x.id===r.scenarioId);}
-function start(mode,scenarioId=null){
+function start(mode,scenarioId=null,options={}){
  if(!all)return;
  const existing=read(KEY,null);
  if(existing?.run&&existing.actions&&existing.run.id!==undefined){
   try{const prior=restore(makeWindow(all,getScenario(existing.run)),existing.run.settings,existing.actions);if(!prior.done&&!window.confirm('Start a new replay? Your unfinished saved run will be replaced.'))return;}catch{}
  }
- const day=utcDay(),seed=makeId(),settings=mode==='daily'?{budget:INITIAL,fee:DEFAULT_FEE}:config();
- const blind=mode!=='story'||$('blindMode').checked;
+ const day=options.day??utcDay(),seed=options.seed??makeId(),settings=mode==='daily'?{budget:INITIAL,fee:DEFAULT_FEE}:options.settings??config();
+ const blind=mode!=='story'||(options.blind??$('blindMode').checked);
  const r={id:makeId(),mode,scenarioId,day,seed,blind,settings,dailyPractice:mode==='daily'&&reports.some(x=>x.mode==='daily'&&x.day===day)};
  try{w=makeWindow(all,getScenario(r));s=initialState(w,settings);run=r;openGame();storeRun();render();}catch(e){$('loadStatus').textContent=e.message;}
 }
@@ -32,6 +33,7 @@ function loadSaved(){try{const data=read(KEY,null);if(data?.version!==VERSION||!
 function renderLobby(){
  $('history').innerHTML=reports.length?reports.map(r=>'<div class="history-row"><div><strong>'+safe(r.title)+'</strong><small>'+safe(r.day||'')+' · '+safe(r.mode||'practice')+(r.dailyPractice?' (repeat)':'')+'</small></div><div style="text-align:right"><strong class="'+sign(r.returnPct)+'">'+pct(r.returnPct)+'</strong><small>'+usd(r.equity)+'</small></div></div>').join(''):'<p class="small">Complete your first replay to start your personal history.</p>';
  $('scenarioGrid').innerHTML=SCENARIOS.map((q,i)=>'<button class="scenario" data-scenario="'+q.id+'" '+(!all?'disabled':'')+'><span class="top"><span>FILE '+String(i+1).padStart(2,'0')+' / '+safe(q.tag.toUpperCase())+'</span><span class="asset-pill">'+q.asset.toUpperCase()+'</span></span><div><h3>'+safe(q.title)+'</h3><span class="range">'+q.start+' → '+q.end+'</span></div><span class="bottom"><span>'+ (all?makeWindow(all,q).rows.length+' recorded observations':'Loading data')+'</span><b>↗</b></span></button>').join('');
+ $('sharedBox').hidden=!all||!shared;if(all&&shared){$('sharedText').textContent=shared.mode==='daily'?'Daily challenge '+shared.day+' UTC · same historical window, standard settings':shared.mode==='random'?'Same random historical window and settings':'Same scenario and virtual capital';}
  const saved=read(KEY,null);$('resumeBox').hidden=true;
  if(all&&saved?.version===VERSION){try{const win=makeWindow(all,getScenario(saved.run)),state=restore(win,saved.run.settings,saved.actions);$('resumeBox').hidden=false;$('resumeText').textContent=(state.done?'Completed report':'Observation '+(state.index+1)+' · '+usd(stats(state,win).equity))+' · '+(saved.run.blind&&!state.done?'Blind replay':win.scenario.title);$('resume').textContent=state.done?'View final report ↗':'Resume session ↗';}catch{}}
 }
@@ -106,10 +108,11 @@ function renderResult(st){
  $('resultLesson').innerHTML='<strong>What happened?</strong> '+safe(w.scenario.description)+' '+(st.edge>=0?'This path preserved or grew more virtual capital than the same fully invested benchmark.':'The passive benchmark finished ahead in this window.')+' One sample cannot establish trading skill or future performance. '+(w.scenario.related.length?'Related archive: '+w.scenario.related.map(id=>{const e=ARCHIVE.find(q=>q.id===id);return e?'<a style="color:var(--lime);text-decoration:underline" href="index.html#archive?event='+encodeURIComponent(id)+'">'+safe(e.title)+'</a>':'';}).filter(Boolean).join(' · '):'');
 }
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-function shareText(){const st=stats(s,w);return 'Crypto Survivor '+(run.mode==='daily'?'daily challenge '+run.day:'historical replay')+'\n'+pct(st.returnPct)+' return · '+(st.edge>=0?'+':'')+usd(st.edge)+' vs buy & hold\n'+usd(st.equity)+' from '+usd(s.budget)+' virtual capital · '+st.tradeCount+' simulated trades\nCan you beat it?\nhttps://ross0nerii.github.io/crypto-survivor/replay.html';}
+function shareText(){const st=stats(s,w);return 'Crypto Survivor '+(run.mode==='daily'?'daily challenge '+run.day:'historical replay')+'\n'+pct(st.returnPct)+' return · '+(st.edge>=0?'+':'')+usd(st.edge)+' vs buy & hold\n'+usd(st.equity)+' from '+usd(s.budget)+' virtual capital · '+st.tradeCount+' simulated trades\nCan you beat it?\nhttps://ross0nerii.github.io/crypto-survivor/replay.html?'+shareQuery(run);}
 async function share(){const text=shareText();try{if(navigator.share){await navigator.share({text});$('shareStatus').textContent='Result shared.';}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);$('shareStatus').textContent='Result copied to clipboard.';}else throw Error('Clipboard unavailable');}catch(e){if(e.name==='AbortError')return;$('shareStatus').textContent=text;}}
 function resultCard(){const st=stats(s,w),c=document.createElement('canvas');c.width=1200;c.height=760;const g=c.getContext('2d');g.fillStyle='#111b15';g.fillRect(0,0,1200,760);g.strokeStyle='#314137';for(let i=0;i<1200;i+=48){g.beginPath();g.moveTo(i,0);g.lineTo(i,760);g.stroke();}for(let i=0;i<760;i+=48){g.beginPath();g.moveTo(0,i);g.lineTo(1200,i);g.stroke();}g.fillStyle='#182a1c';g.fillRect(42,42,1116,676);g.fillStyle='#c0f56c';g.font='bold 34px monospace';g.fillText('CRYPTO SURVIVOR',80,106);g.fillStyle='#b8cdb8';g.font='24px monospace';g.fillText(run.mode==='daily'?'DAILY CHALLENGE / '+run.day:'HISTORICAL REPLAY / COMPLETED',80,153);g.fillStyle='#f1f5ee';g.font='bold 78px sans-serif';g.fillText(usd(st.equity),80,274);g.fillStyle=st.returnPct>=0?'#c0f56c':'#ffa6aa';g.font='bold 53px monospace';g.fillText(pct(st.returnPct),80,347);g.fillStyle='#e3eddf';g.font='32px sans-serif';g.fillText((st.edge>=0?'+':'')+usd(st.edge)+' vs buy & hold',80,420);g.font='26px monospace';g.fillText(st.tradeCount+' simulated trades  /  drawdown '+pct(st.maxDD),80,479);const arr=s.equity,lo=Math.min(...arr),hi=Math.max(...arr),range=Math.max(hi-lo,1);g.strokeStyle='#c0f56c';g.lineWidth=4;g.beginPath();arr.forEach((v,i)=>{const x=80+1040*i/Math.max(1,arr.length-1),y=625-(v-lo)/range*105;if(i)g.lineTo(x,y);else g.moveTo(x,y);});g.stroke();g.fillStyle='#a2b3a5';g.font='22px monospace';g.fillText('VIRTUAL CAPITAL · REAL HISTORICAL DATA · TENITOKA LABS',80,684);c.toBlob(blob=>{if(blob)download(blob,'crypto-survivor-result.png');else $('shareStatus').textContent='Result image could not be created.';},'image/png');}
 
+$('sharedPlay').addEventListener('click',()=>{if(shared)start(shared.mode,shared.scenarioId??null,shared);});
 $('startDaily').addEventListener('click',()=>start('daily'));
 $('startRandom').addEventListener('click',()=>start('random'));
 $('scenarioGrid').addEventListener('click',e=>{const b=e.target.closest('[data-scenario]');if(b)start('story',b.dataset.scenario);});
